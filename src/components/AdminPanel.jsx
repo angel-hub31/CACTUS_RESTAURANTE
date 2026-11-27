@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Pencil, Trash2, ImagePlus, Lock } from 'lucide-react';
 
 const EMPTY_FORM = {
@@ -33,6 +33,8 @@ export default function AdminPanel({
     const [editingId, setEditingId] = useState(null);
     const [formError, setFormError] = useState('');
 
+    const formRef = useRef(null);
+
     useEffect(() => {
         if (!isOpen) {
             setForm(EMPTY_FORM);
@@ -53,7 +55,7 @@ export default function AdminPanel({
         }
     };
 
-    // Convierte el archivo seleccionado a Data URL para previsualizar y guardar
+    // Redimensiona y convierte la imagen seleccionada a WebP optimizado
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -64,9 +66,31 @@ export default function AdminPanel({
         }
 
         const reader = new FileReader();
-        reader.onload = () => {
-            setForm((prev) => ({ ...prev, image: String(reader.result || '') }));
-            setFormError('');
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                const MAX_WIDTH = 800;
+                let width = img.width;
+                let height = img.height;
+
+                if (width > MAX_WIDTH) {
+                    height = Math.round((height * MAX_WIDTH) / width);
+                    width = MAX_WIDTH;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+
+                // Convierte cualquier JPG/PNG a WebP optimizado (calidad 0.8)
+                const compressedWebp = canvas.toDataURL('image/webp', 0.8);
+                setForm((prev) => ({ ...prev, image: compressedWebp }));
+                setFormError('');
+            };
+            img.src = String(event.target?.result || '');
         };
         reader.readAsDataURL(file);
     };
@@ -85,6 +109,10 @@ export default function AdminPanel({
             image: item.image || '',
         });
         setFormError('');
+
+        setTimeout(() => {
+            formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 50);
     };
 
     const handleSubmit = (e) => {
@@ -183,8 +211,9 @@ export default function AdminPanel({
                         <>
                             {/* Formulario Agregar / Editar */}
                             <form
+                                ref={formRef}
                                 onSubmit={handleSubmit}
-                                className="rounded-2xl bg-[#F7F8FA] border border-[#D5D7DC] p-4 space-y-4"
+                                className="rounded-2xl bg-[#F7F8FA] border border-[#D5D7DC] p-4 space-y-4 scroll-mt-4"
                             >
                                 <div className="flex items-center justify-between">
                                     <h3 className="font-serif text-lg font-bold">
