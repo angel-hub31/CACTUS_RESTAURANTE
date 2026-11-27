@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, Pencil, Trash2, ImagePlus, Lock } from 'lucide-react';
+import { supabase } from '../lib/supabaseClient';
+
+const BUCKET_NAME = 'menu-images';
 
 const EMPTY_FORM = {
     id: '',
@@ -12,6 +15,14 @@ const EMPTY_FORM = {
     image: '',
 };
 
+const extractStoragePathFromUrl = (url) => {
+    if (!url || !url.includes(`/storage/v1/object/public/${BUCKET_NAME}/`)) {
+        return null;
+    }
+    const parts = url.split(`/storage/v1/object/public/${BUCKET_NAME}/`);
+    return parts[1] ? decodeURIComponent(parts[1].split('?')[0]) : null;
+};
+
 export default function AdminPanel({
     isOpen,
     onClose,
@@ -20,7 +31,6 @@ export default function AdminPanel({
     onSaveItem,
     onDeleteItem,
 }) {
-    // Credenciales básicas de ejemplo (cámbialas o usa Firebase Auth en producción)
     const ADMIN_USER = 'admin@cactus.ec';
     const ADMIN_PASS = 'cactus2026';
 
@@ -31,7 +41,11 @@ export default function AdminPanel({
 
     const [form, setForm] = useState(EMPTY_FORM);
     const [editingId, setEditingId] = useState(null);
+    const [pendingBlob, setPendingBlob] = useState(null);
+    const [previewUrl, setPreviewUrl] = useState('');
     const [formError, setFormError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [deletingId, setDeletingId] = useState(null);
 
     const formRef = useRef(null);
 
@@ -39,7 +53,11 @@ export default function AdminPanel({
         if (!isOpen) {
             setForm(EMPTY_FORM);
             setEditingId(null);
+            setPendingBlob(null);
+            setPreviewUrl('');
             setFormError('');
+            setIsSubmitting(false);
+            setDeletingId(null);
         }
     }, [isOpen]);
 
@@ -55,7 +73,6 @@ export default function AdminPanel({
         }
     };
 
-    // Redimensiona y convierte la imagen seleccionada a WebP optimizado
     const handleFileChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -85,10 +102,19 @@ export default function AdminPanel({
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
 
-                // Convierte cualquier JPG/PNG a WebP optimizado (calidad 0.8)
-                const compressedWebp = canvas.toDataURL('image/webp', 0.8);
-                setForm((prev) => ({ ...prev, image: compressedWebp }));
-                setFormError('');
+                canvas.toBlob(
+                    (blob) => {
+                        if (!blob) {
+                            setFormError('No se pudo comprimir la imagen a WebP.');
+                            return;
+                        }
+                        setPendingBlob(blob);
+                        setPreviewUrl(URL.createObjectURL(blob));
+                        setFormError('');
+                    },
+                    'image/webp',
+                    0.8
+                );
             };
             img.src = String(event.target?.result || '');
         };
@@ -97,15 +123,21 @@ export default function AdminPanel({
 
     const handleEditClick = (item) => {
         setEditingId(item.id);
+        setPendingBlob(null);
+        setPreviewUrl('');
         setForm({
             id: item.id,
-            categoryId: item.categoryId || 'entradas',
+            categoryId: item.categoryId || item.category_id || 'entradas',
             name: item.name || '',
-            kichwaName: item.kichwaName || '',
+            kichwaName: item.kichwaName ?? item.kichwa_name ?? '',
             description: item.description || '',
             price: item.price !== undefined ? String(item.price) : '',
             secondaryPrice:
-                typeof item.secondaryPrice === 'number' ? String(item.secondaryPrice) : '',
+                typeof item.secondaryPrice === 'number'
+                    ? String(item.secondaryPrice)
+                    : item.secondary_price !== null && item.secondary_price !== undefined
+                        ? String(item.secondary_price)
+                        : '',
             image: item.image || '',
         });
         setFormError('');
@@ -115,7 +147,33 @@ export default function AdminPanel({
         }, 50);
     };
 
-    const handleSubmit = (e) => {
+    const uploadWebpImage = async (blob, itemId) => {
+        const safeName = (form.name || 'plato')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+
+        const filePath = `${itemId}/${safeName}-${Date.now()}.webp`;
+
+        const { error: uploadError } = await supabase.storage
+            .from(BUCKET_NAME)
+            .upload(filePath, blob, {
+                contentType: 'image/webp',
+                cacheControl: '3600',
+                upsert: true,
+            });
+
+        if (uploadError) {
+            throw new Error(`Error subiendo imagen: ${uploadError.message}`);
+        }
+
+        const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+        return data.publicUrl;
+    };
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const parsedPrice = parseFloat(form.price);
         if (!form.name.trim() || Number.isNaN(parsedPrice) || parsedPrice <= 0) {
@@ -123,32 +181,96 @@ export default function AdminPanel({
             return;
         }
 
-        const parsedSec =
-            form.secondaryPrice.trim() !== '' ? parseFloat(form.secondaryPrice) : undefined;
-
-        const payload = {
-            id: editingId || `item-${Date.now()}`,
-            categoryId: form.categoryId,
-            name: form.name.trim(),
-            kichwaName: form.kichwaName.trim(),
-            description: form.description.trim(),
-            price: parsedPrice,
-            ...(parsedSec !== undefined && !Number.isNaN(parsedSec)
-                ? { secondaryPrice: parsedSec }
-                : {}),
-            image: form.image.trim(),
-        };
-
-        onSaveItem(payload, Boolean(editingId));
-        setForm(EMPTY_FORM);
-        setEditingId(null);
+        setIsSubmitting(true);
         setFormError('');
+
+        try {
+            const recordId = editingId || `item-${Date.now()}`;
+            let imageUrl = form.image.trim();
+
+            if (pendingBlob) {
+                const previousPath = extractStoragePathFromUrl(imageUrl);
+                imageUrl = await uploadWebpImage(pendingBlob, recordId);
+                if (previousPath) {
+                    await supabase.storage.from(BUCKET_NAME).remove([previousPath]);
+                }
+            }
+
+            const parsedSec =
+                form.secondaryPrice.trim() !== '' ? parseFloat(form.secondaryPrice) : null;
+            const secondaryVal =
+                parsedSec !== null && !Number.isNaN(parsedSec) ? parsedSec : null;
+
+            const dbPayload = {
+                id: recordId,
+                category_id: form.categoryId,
+                name: form.name.trim(),
+                kichwa_name: form.kichwaName.trim() || null,
+                description: form.description.trim() || null,
+                price: parsedPrice,
+                secondary_price: secondaryVal,
+                image: imageUrl || null,
+            };
+
+            const { data, error } = editingId
+                ? await supabase
+                    .from('menu_items')
+                    .update(dbPayload)
+                    .eq('id', editingId)
+                    .select()
+                    .single()
+                : await supabase.from('menu_items').insert(dbPayload).select().single();
+
+            if (error) {
+                throw new Error(`Error guardando plato: ${error.message}`);
+            }
+
+            onSaveItem(data || dbPayload, Boolean(editingId));
+            setForm(EMPTY_FORM);
+            setEditingId(null);
+            setPendingBlob(null);
+            setPreviewUrl('');
+        } catch (err) {
+            setFormError(err.message || 'No se pudo guardar el plato.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
+
+    const handleDeleteClick = async (item) => {
+        setDeletingId(item.id);
+        setFormError('');
+
+        try {
+            const { error } = await supabase.from('menu_items').delete().eq('id', item.id);
+            if (error) {
+                throw new Error(`Error eliminando plato: ${error.message}`);
+            }
+
+            const storagePath = extractStoragePathFromUrl(item.image);
+            if (storagePath) {
+                await supabase.storage.from(BUCKET_NAME).remove([storagePath]);
+            }
+
+            onDeleteItem(item.id);
+            if (editingId === item.id) {
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+                setPendingBlob(null);
+                setPreviewUrl('');
+            }
+        } catch (err) {
+            setFormError(err.message || 'No se pudo eliminar el plato.');
+        } finally {
+            setDeletingId(null);
+        }
+    };
+
+    const displayedImage = previewUrl || form.image;
 
     return (
         <div className="fixed inset-0 z-50 bg-[#1E2124]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
             <div className="w-full max-w-4xl rounded-3xl bg-white text-[#1E2124] border border-[#D5D7DC] shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
-                {/* Encabezado */}
                 <div className="px-5 py-4 bg-[#1E2124] text-[#F7F8FA] flex items-center justify-between border-b border-[#4A525D]">
                     <div className="flex items-center gap-2">
                         <Lock className="w-4 h-4 text-[#C8B9A6]" />
@@ -166,7 +288,6 @@ export default function AdminPanel({
                     </button>
                 </div>
 
-                {/* Cuerpo */}
                 <div className="p-5 overflow-y-auto space-y-6">
                     {!isAuthenticated ? (
                         <form onSubmit={handleLogin} className="max-w-sm mx-auto py-6 space-y-4">
@@ -209,7 +330,6 @@ export default function AdminPanel({
                         </form>
                     ) : (
                         <>
-                            {/* Formulario Agregar / Editar */}
                             <form
                                 ref={formRef}
                                 onSubmit={handleSubmit}
@@ -225,6 +345,8 @@ export default function AdminPanel({
                                             onClick={() => {
                                                 setEditingId(null);
                                                 setForm(EMPTY_FORM);
+                                                setPendingBlob(null);
+                                                setPreviewUrl('');
                                             }}
                                             className="text-xs underline text-[#4A525D] cursor-pointer"
                                         >
@@ -332,7 +454,6 @@ export default function AdminPanel({
                                     />
                                 </div>
 
-                                {/* Subir o pegar imagen */}
                                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                                     <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-[#D5D7DC]/40 border border-[#D5D7DC] text-xs font-semibold cursor-pointer">
                                         <ImagePlus className="w-4 h-4 text-[#4A525D]" />
@@ -348,16 +469,18 @@ export default function AdminPanel({
                                     <input
                                         type="text"
                                         value={form.image}
-                                        onChange={(e) =>
-                                            setForm((prev) => ({ ...prev, image: e.target.value }))
-                                        }
+                                        onChange={(e) => {
+                                            setPendingBlob(null);
+                                            setPreviewUrl('');
+                                            setForm((prev) => ({ ...prev, image: e.target.value }));
+                                        }}
                                         placeholder="O pega ruta/URL (ej. /ancestral/cuy1.webp)"
                                         className="flex-1 px-3 py-2 rounded-xl bg-white border border-[#D5D7DC] text-xs"
                                     />
 
-                                    {form.image && (
+                                    {displayedImage && (
                                         <img
-                                            src={form.image}
+                                            src={displayedImage}
                                             alt="Vista previa"
                                             className="w-12 h-12 rounded-xl object-cover border border-[#D5D7DC] shrink-0"
                                         />
@@ -372,14 +495,20 @@ export default function AdminPanel({
 
                                 <button
                                     type="submit"
-                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E2124] hover:bg-[#4A525D] text-[#F7F8FA] font-bold text-xs sm:text-sm cursor-pointer"
+                                    disabled={isSubmitting}
+                                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E2124] hover:bg-[#4A525D] disabled:opacity-60 text-[#F7F8FA] font-bold text-xs sm:text-sm cursor-pointer"
                                 >
                                     <Plus className="w-4 h-4 text-[#C8B9A6]" />
-                                    <span>{editingId ? 'Guardar cambios' : 'Agregar al menú'}</span>
+                                    <span>
+                                        {isSubmitting
+                                            ? 'Guardando...'
+                                            : editingId
+                                                ? 'Guardar cambios'
+                                                : 'Agregar al menú'}
+                                    </span>
                                 </button>
                             </form>
 
-                            {/* Listado rápido para editar o borrar */}
                             <div className="space-y-2">
                                 <h3 className="font-serif text-base font-bold">
                                     Platos actuales ({items.length})
@@ -407,7 +536,7 @@ export default function AdminPanel({
                                                         {item.name}
                                                     </p>
                                                     <p className="text-[11px] text-[#4A525D]">
-                                                        {item.categoryId} · ${Number(item.price).toFixed(2)}
+                                                        {item.categoryId || item.category_id} · ${Number(item.price).toFixed(2)}
                                                     </p>
                                                 </div>
                                             </div>
@@ -423,8 +552,9 @@ export default function AdminPanel({
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    onClick={() => onDeleteItem(item.id)}
-                                                    className="p-2 rounded-lg bg-[#F7F8FA] hover:bg-red-100 text-red-700 cursor-pointer"
+                                                    disabled={deletingId === item.id}
+                                                    onClick={() => handleDeleteClick(item)}
+                                                    className="p-2 rounded-lg bg-[#F7F8FA] hover:bg-red-100 disabled:opacity-60 text-red-700 cursor-pointer"
                                                     title="Eliminar"
                                                 >
                                                     <Trash2 className="w-3.5 h-3.5" />

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { Compass, Sparkles, MapPin, ExternalLink } from 'lucide-react';
 import Header from './components/Header';
 import AboutSection from './components/AboutSection';
@@ -8,8 +8,21 @@ import CartBar from './components/CartBar';
 import ReservationSection from './components/ReservationSection';
 import AdminPanel from './components/AdminPanel';
 import { CATEGORIES, MENU_ITEMS, RESTAURANT_INFO } from './data/menuData';
+import { supabase } from './lib/supabaseClient';
 
-const STORAGE_KEY = 'cactus_menu_items_v1';
+const normalizeMenuItem = (row) => ({
+  ...row,
+  categoryId: row.category_id || row.categoryId || row.category || 'entradas',
+  kichwaName: row.kichwa_name ?? row.kichwaName ?? '',
+  price: Number(row.price) || 0,
+  secondaryPrice:
+    row.secondary_price !== null && row.secondary_price !== undefined
+      ? Number(row.secondary_price)
+      : row.secondaryPrice !== undefined && row.secondaryPrice !== null && row.secondaryPrice !== ''
+        ? Number(row.secondaryPrice)
+        : undefined,
+  image: row.image || '',
+});
 
 export default function App() {
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].id);
@@ -18,38 +31,73 @@ export default function App() {
   const [cart, setCart] = useState({});
   const [activeTab, setActiveTab] = useState('menu');
 
-  // Estado dinámico del menú (inicia desde localStorage o usa MENU_ITEMS por defecto)
-  const [menuItems, setMenuItems] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : MENU_ITEMS;
-    } catch {
-      return MENU_ITEMS;
-    }
-  });
-
-  // Estado para abrir/cerrar el modal de administración
+  const [menuItems, setMenuItems] = useState(MENU_ITEMS);
+  const [isLoadingMenu, setIsLoadingMenu] = useState(true);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
-  // Guarda automáticamente los platos agregados, editados o eliminados
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(menuItems));
-    } catch {
-      // Si se excede el límite de almacenamiento local, se recomienda migrar a Firebase Storage/Firestore
-    }
-  }, [menuItems]);
+  const fetchMenuItems = useCallback(async () => {
+    setIsLoadingMenu(true);
+    const { data, error } = await supabase
+      .from('menu_items')
+      .select('*')
+      .order('created_at', { ascending: true });
 
-  // Manejador para crear o actualizar un plato desde AdminPanel
-  const handleSaveMenuItem = (itemData, isEditing) => {
+    if (error) {
+      console.error('Error cargando menu_items:', error.message);
+      setIsLoadingMenu(false);
+      return;
+    }
+
+    if (Array.isArray(data) && data.length > 0) {
+      setMenuItems(data.map(normalizeMenuItem));
+    } else {
+      setMenuItems([]);
+    }
+    setIsLoadingMenu(false);
+  }, []);
+
+  useEffect(() => {
+    fetchMenuItems();
+
+    const channel = supabase
+      .channel('menu-items-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'menu_items' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new) {
+            const incoming = normalizeMenuItem(payload.new);
+            setMenuItems((prev) =>
+              prev.some((entry) => entry.id === incoming.id) ? prev : [...prev, incoming]
+            );
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            const updated = normalizeMenuItem(payload.new);
+            setMenuItems((prev) =>
+              prev.map((entry) => (entry.id === updated.id ? updated : entry))
+            );
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            setMenuItems((prev) => prev.filter((entry) => entry.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchMenuItems]);
+
+  const handleSaveMenuItem = (savedItem, isEditing) => {
+    const normalized = normalizeMenuItem(savedItem);
     setMenuItems((prev) =>
       isEditing
-        ? prev.map((entry) => (entry.id === itemData.id ? itemData : entry))
-        : [...prev, itemData]
+        ? prev.map((entry) => (entry.id === normalized.id ? normalized : entry))
+        : prev.some((entry) => entry.id === normalized.id)
+          ? prev
+          : [...prev, normalized]
     );
   };
 
-  // Manejador para eliminar un plato desde AdminPanel
   const handleDeleteMenuItem = (itemId) => {
     setMenuItems((prev) => prev.filter((entry) => entry.id !== itemId));
   };
@@ -100,7 +148,7 @@ export default function App() {
     for (const entry of cartItems) {
       count += entry.quantity;
       price += entry.item.price * entry.quantity;
-      const catId = entry.item.categoryId || entry.item.category;
+      const catId = entry.item.categoryId || entry.item.category_id || entry.item.category;
       catMap[catId] = (catMap[catId] || 0) + entry.quantity;
     }
 
@@ -126,7 +174,7 @@ export default function App() {
 
       if (!matchesSearch) return false;
       if (normalizedQuery || showAllCategories) return true;
-      return (item.categoryId || item.category) === activeCategory;
+      return (item.categoryId || item.category_id || item.category) === activeCategory;
     });
   }, [menuItems, normalizedQuery, showAllCategories, activeCategory]);
 
@@ -135,7 +183,7 @@ export default function App() {
       return CATEGORIES.map((cat) => ({
         ...cat,
         items: filteredItems.filter(
-          (i) => (i.categoryId || i.category) === cat.id
+          (i) => (i.categoryId || i.category_id || i.category) === cat.id
         ),
       })).filter((cat) => cat.items.length > 0);
     }
@@ -167,13 +215,9 @@ export default function App() {
         totalCount > 0 ? 'pb-48' : 'pb-16'
       }`}
     >
-      {/* Cabecera principal con acceso al panel de administración */}
       <Header onOpenAdmin={() => setIsAdminOpen(true)} />
-
-      {/* Espacio de Nuestra Historia */}
       <AboutSection />
 
-      {/* Franja de Control / Navegación inferior */}
       <CategoryTabs
         categories={CATEGORIES}
         activeCategory={activeCategory}
@@ -207,7 +251,11 @@ export default function App() {
               </div>
             )}
 
-            {visibleCategories.length === 0 ? (
+            {isLoadingMenu && menuItems.length === 0 ? (
+              <div className="text-center py-16 px-4 rounded-3xl bg-white border border-[#D5D7DC] shadow-xs text-xs sm:text-sm text-[#4A525D]">
+                Cargando carta...
+              </div>
+            ) : visibleCategories.length === 0 ? (
               <div className="text-center py-16 px-4 rounded-3xl bg-white border border-[#D5D7DC] shadow-xs">
                 <Compass className="w-10 h-10 text-[#4A525D] mx-auto mb-3 opacity-80" />
                 <h2 className="font-serif text-2xl font-bold text-[#1E2124]">
@@ -315,7 +363,6 @@ export default function App() {
         </main>
       )}
 
-      {/* Pie de página */}
       <footer className="mt-auto border-t border-[#D5D7DC] bg-white pt-10 pb-10 px-4">
         <div className="w-full max-w-[1600px] mx-auto space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-[#F7F8FA] border border-[#D5D7DC] rounded-3xl p-4 sm:p-6 shadow-xs">
