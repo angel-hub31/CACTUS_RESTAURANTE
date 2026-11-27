@@ -1,0 +1,15 @@
+# Dependencias y compilación
+node_modules
+dist
+dist-ssr
+*.local
+
+# Netlify (incluye .netlify/state.json al vincular el sitio)
+.netlify
+
+# Vercel
+.vercel
+
+# Variables de entorno
+.env
+.env.*

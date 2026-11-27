@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: #4A525D #F7F8FA;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #F7F8FA;
+  color: #1E2124;
+  font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-weight: 600;
+}
+
+p {
+  line-height: 1.7;
+}
+
+@keyframes smokeBillowPrimary {
+  0% {
+    transform: scale(1.03) translate3d(0px, 0px, 0);
+  }
+  33% {
+    transform: scale(1.07) translate3d(-8px, -6px, 0);
+  }
+  66% {
+    transform: scale(1.05) translate3d(8px, -10px, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0px, 0px, 0);
+  }
+}
+
+@keyframes smokeWispsRise {
+  0% {
+    transform: scale(1.06) translate3d(-12px, 8px, 0) rotate(-1deg);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(1.14) translate3d(10px, -12px, 0) rotate(1.5deg);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.06) translate3d(-12px, 8px, 0) rotate(-1deg);
+    opacity: 0.32;
+  }
+}
+
+@keyframes smokeHaloPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.95;
+  }
+}
+
+.animate-smoke-primary {
+  animation: smokeBillowPrimary 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-smoke-wisps {
+  animation: smokeWispsRise 10s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-halo-pulse {
+  animation: smokeHaloPulse 6s ease-in-out infinite;
+}
