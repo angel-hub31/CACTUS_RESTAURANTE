@@ -28,15 +28,18 @@ export default function MenuCard({
   // =========================================================================
   if (isListMode) {
     return (
-      <div className={`w-full group relative rounded-2xl p-4 transition-all duration-200 border bg-white hover:bg-[#F7F8FA] border-[#D5D7DC] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${totalItemQty > 0 ? 'border-[#4A525D] ring-1 ring-[#4A525D]/20 shadow-xs' : ''}`}>
-        
+      <div
+        className={`w-full group relative rounded-2xl p-4 transition-all duration-200 border bg-white hover:bg-[#F7F8FA] border-[#D5D7DC] shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          totalItemQty > 0 ? 'border-[#4A525D] ring-1 ring-[#4A525D]/20 shadow-xs' : ''
+        }`}
+      >
         {/* Nombre del producto completo en una sola fila */}
         <div className="min-w-0 flex-1">
           <h3 className="font-serif text-base sm:text-lg font-bold text-[#1E2124] whitespace-nowrap overflow-hidden text-ellipsis">
             {item.name}
           </h3>
           {item.description && (
-            <p className="text-xs text-[#4A525D] mt-0.5">
+            <p className="text-xs text-[#4A525D] mt-0.5 break-words">
               {item.description}
             </p>
           )}
@@ -44,52 +47,81 @@ export default function MenuCard({
 
         {/* Controles a la derecha */}
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#D5D7DC]">
-          
           {hasSecondary ? (
             <div className="flex flex-wrap items-center gap-2.5">
-              
               {/* Botón Copa */}
               <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#D5D7DC] px-3 py-1.5 rounded-xl">
-                <span className="text-xs text-[#4A525D]">Copa <strong className="text-[#1E2124]">${item.price.toFixed(2)}</strong></span>
+                <span className="text-xs text-[#4A525D]">
+                  Copa <strong className="text-[#1E2124]">${item.price.toFixed(2)}</strong>
+                </span>
                 {quantity === 0 ? (
                   <button
                     type="button"
                     onClick={() => onAdd(item)}
-                    className="w-7 h-7 rounded-lg bg-[#1E2124] text-white flex items-center justify-center hover:bg-[#4A525D] transition-all cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-[#1E2124] text-white text-xs font-bold hover:bg-[#4A525D] transition-all cursor-pointer"
                     title="Agregar copa"
                   >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Agregar
                   </button>
                 ) : (
                   <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => onRemove(item.id)} className="w-6 h-6 rounded bg-white border border-[#D5D7DC] flex items-center justify-center text-xs font-bold"><Minus className="w-3 h-3" /></button>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(item.id)}
+                      aria-label={`Quitar una copa de ${item.name}`}
+                      className="w-6 h-6 rounded bg-white border border-[#D5D7DC] flex items-center justify-center text-xs font-bold cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
                     <span className="text-xs font-bold px-1">{quantity}</span>
-                    <button type="button" onClick={() => onAdd(item)} className="w-6 h-6 rounded bg-[#1E2124] text-white flex items-center justify-center text-xs font-bold"><Plus className="w-3 h-3" /></button>
+                    <button
+                      type="button"
+                      onClick={() => onAdd(item)}
+                      aria-label={`Agregar otra copa de ${item.name}`}
+                      className="w-6 h-6 rounded bg-[#1E2124] text-white flex items-center justify-center text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
                   </div>
                 )}
               </div>
 
               {/* Botón Botella */}
               <div className="flex items-center gap-2 bg-[#F7F8FA] border border-[#D5D7DC] px-3 py-1.5 rounded-xl">
-                <span className="text-xs text-[#4A525D]">Botella <strong className="text-[#1E2124]">${item.secondaryPrice.toFixed(2)}</strong></span>
+                <span className="text-xs text-[#4A525D]">
+                  Botella <strong className="text-[#1E2124]">${item.secondaryPrice.toFixed(2)}</strong>
+                </span>
                 {secondaryQuantity === 0 ? (
                   <button
                     type="button"
                     onClick={() => onAdd(secondaryItemObj)}
-                    className="w-7 h-7 rounded-lg bg-[#C8B9A6] text-[#1E2124] flex items-center justify-center hover:bg-[#B5A593] transition-all cursor-pointer font-bold"
+                    className="px-2.5 py-1 rounded-lg bg-[#C8B9A6] text-[#1E2124] text-xs font-bold hover:bg-[#B5A593] transition-all cursor-pointer"
                     title="Agregar botella"
                   >
-                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                    Agregar
                   </button>
                 ) : (
                   <div className="flex items-center gap-1">
-                    <button type="button" onClick={() => onRemove(secondaryItemObj.id)} className="w-6 h-6 rounded bg-white border border-[#D5D7DC] flex items-center justify-center text-xs font-bold"><Minus className="w-3 h-3" /></button>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(secondaryItemObj.id)}
+                      aria-label={`Quitar una botella de ${item.name}`}
+                      className="w-6 h-6 rounded bg-white border border-[#D5D7DC] flex items-center justify-center text-xs font-bold cursor-pointer"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
                     <span className="text-xs font-bold px-1">{secondaryQuantity}</span>
-                    <button type="button" onClick={() => onAdd(secondaryItemObj)} className="w-6 h-6 rounded bg-[#1E2124] text-white flex items-center justify-center text-xs font-bold"><Plus className="w-3 h-3" /></button>
+                    <button
+                      type="button"
+                      onClick={() => onAdd(secondaryItemObj)}
+                      aria-label={`Agregar otra botella de ${item.name}`}
+                      className="w-6 h-6 rounded bg-[#1E2124] text-white flex items-center justify-center text-xs font-bold cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
                   </div>
                 )}
               </div>
-
             </div>
           ) : (
             /* Modo lista normal para bebidas simples */
@@ -103,20 +135,35 @@ export default function MenuCard({
                   type="button"
                   onClick={() => onAdd(item)}
                   aria-label={`Agregar ${item.name}`}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#1E2124] hover:bg-[#4A525D] text-white active:scale-95 transition-all shadow-xs cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#1E2124] hover:bg-[#4A525D] text-[#EAD2AC] text-xs font-bold active:scale-95 transition-all shadow-xs cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5] text-[#C8B9A6]" />
+                  Agregar
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-1 bg-[#F7F8FA] border border-[#4A525D] rounded-xl p-1">
-                  <button type="button" onClick={() => onRemove(item.id)} className="w-7 h-7 rounded-lg flex items-center justify-center bg-white text-[#1E2124] border border-[#D5D7DC]"><Minus className="w-3.5 h-3.5 stroke-[2.5]" /></button>
-                  <span className="min-w-[24px] text-center text-xs font-bold text-[#1E2124]">{quantity}</span>
-                  <button type="button" onClick={() => onAdd(item)} className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#1E2124] text-white font-bold"><Plus className="w-3.5 h-3.5 stroke-[2.5]" /></button>
+                  <button
+                    type="button"
+                    onClick={() => onRemove(item.id)}
+                    aria-label={`Quitar ${item.name}`}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center bg-white text-[#1E2124] border border-[#D5D7DC] cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </button>
+                  <span className="min-w-[24px] text-center text-xs font-bold text-[#1E2124]">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onAdd(item)}
+                    aria-label={`Agregar otro ${item.name}`}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center bg-[#1E2124] text-white font-bold cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  </button>
                 </div>
               )}
             </div>
           )}
-
         </div>
       </div>
     );
@@ -170,7 +217,7 @@ export default function MenuCard({
 
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="font-serif text-lg sm:text-xl font-bold text-[#1E2124] group-hover:text-[#4A525D] transition-colors leading-snug">
+              <h3 className="font-serif text-lg sm:text-xl font-bold text-[#1E2124] group-hover:text-[#4A525D] transition-colors leading-snug break-words">
                 {item.name}
               </h3>
               {item.kichwaName && (
@@ -188,7 +235,7 @@ export default function MenuCard({
           </div>
 
           {item.description && (
-            <p className="text-xs sm:text-sm text-[#4A525D] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#4A525D] leading-relaxed break-words">
               {item.description}
             </p>
           )}
@@ -212,9 +259,9 @@ export default function MenuCard({
             type="button"
             onClick={() => onAdd(item)}
             aria-label={`Agregar ${item.name}`}
-            className="w-10 h-10 rounded-xl flex items-center justify-center bg-[#1E2124] hover:bg-[#4A525D] text-white active:scale-95 transition-all shadow-xs ml-auto cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#1E2124] hover:bg-[#4A525D] text-[#EAD2AC] text-xs sm:text-sm font-bold active:scale-95 transition-all shadow-xs ml-auto cursor-pointer"
           >
-            <Plus className="w-5 h-5 stroke-[2.5] text-[#C8B9A6]" />
+            Agregar
           </button>
         </div>
       </div>

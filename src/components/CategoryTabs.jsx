@@ -24,16 +24,26 @@ export default function CategoryTabs({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const currentCatObj = categories.find((c) => c.id === activeCategory);
 
+  // Desplaza suavemente directo al inicio de la sección de platos
+  const scrollToMenu = () => {
+    setTimeout(() => {
+      const menuElement = document.getElementById('menu-content');
+      if (menuElement) {
+        menuElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 50);
+  };
+
   const handlePickCategory = (catId) => {
     onSelectCategory(catId);
     setIsMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToMenu();
   };
 
   const handlePickAll = () => {
     onToggleAllCategories();
     setIsMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollToMenu();
   };
 
   return (
@@ -62,7 +72,7 @@ export default function CategoryTabs({
                     onClick={() => setIsMenuOpen((prev) => !prev)}
                     aria-expanded={isMenuOpen}
                     aria-label="Desplegar lista de categorías"
-                    className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-xl border transition-all duration-200 ${
+                    className={`inline-flex items-center gap-2.5 px-4 py-2 rounded-xl border transition-all duration-200 cursor-pointer ${
                       isMenuOpen || !showAllCategories
                         ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold shadow-sm'
                         : 'bg-white hover:bg-[#F7F8FA] text-[#1E2124] border-[#D5D7DC]'
@@ -103,7 +113,7 @@ export default function CategoryTabs({
                   <button
                     type="button"
                     onClick={handlePickAll}
-                    className={`px-4 py-2 rounded-xl text-left transition-all duration-200 border ${
+                    className={`px-4 py-2 rounded-xl text-left transition-all duration-200 border cursor-pointer ${
                       showAllCategories
                         ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold shadow-sm'
                         : 'bg-white text-[#1E2124] border-[#D5D7DC] hover:bg-[#F7F8FA]'
@@ -132,8 +142,9 @@ export default function CategoryTabs({
                   onClick={() => {
                     setActiveTab('menu');
                     setIsMenuOpen(false);
+                    scrollToMenu();
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all shadow-sm ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all shadow-sm cursor-pointer ${
                     activeTab === 'menu'
                       ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold'
                       : 'bg-white text-[#1E2124] border-[#D5D7DC] hover:bg-[#F7F8FA]'
@@ -149,7 +160,7 @@ export default function CategoryTabs({
                     setActiveTab('reservas');
                     setIsMenuOpen(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all shadow-sm ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all shadow-sm cursor-pointer ${
                     activeTab === 'reservas'
                       ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold'
                       : 'bg-white text-[#1E2124] border-[#D5D7DC] hover:bg-[#F7F8FA]'
@@ -177,7 +188,7 @@ export default function CategoryTabs({
                     type="button"
                     onClick={() => onSearchChange('')}
                     aria-label="Limpiar búsqueda"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#4A525D] hover:text-[#1E2124]"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#4A525D] hover:text-[#1E2124] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -192,8 +203,9 @@ export default function CategoryTabs({
                 onClick={() => {
                   setActiveTab('menu');
                   setIsMenuOpen(false);
+                  scrollToMenu();
                 }}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all shadow-sm ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all shadow-sm cursor-pointer ${
                   activeTab === 'menu'
                     ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold'
                     : 'bg-white text-[#1E2124] border-[#D5D7DC] hover:bg-[#F7F8FA]'
@@ -209,7 +221,7 @@ export default function CategoryTabs({
                   setActiveTab('reservas');
                   setIsMenuOpen(false);
                 }}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all shadow-sm ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all shadow-sm cursor-pointer ${
                   activeTab === 'reservas'
                     ? 'bg-[#1E2124] text-[#F7F8FA] border-[#1E2124] font-bold'
                     : 'bg-white text-[#1E2124] border-[#D5D7DC] hover:bg-[#F7F8FA]'
@@ -244,7 +256,7 @@ export default function CategoryTabs({
                       <button
                         type="button"
                         onClick={() => handlePickCategory(cat.id)}
-                        className={`w-full px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors ${
+                        className={`w-full px-4 py-3 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                           isActive
                             ? 'bg-[#4A525D]/10 text-[#1E2124] font-bold'
                             : 'text-[#1E2124] hover:bg-[#F7F8FA]'

@@ -7,7 +7,7 @@ import MenuCard from './components/MenuCard';
 import CartBar from './components/CartBar';
 import ReservationSection from './components/ReservationSection';
 import AdminPanel from './components/AdminPanel';
-import { CATEGORIES, MENU_ITEMS, RESTAURANT_INFO } from './data/menuData';
+import { CATEGORIES, RESTAURANT_INFO } from './data/menuData';
 import { supabase } from './lib/supabaseClient';
 
 const normalizeMenuItem = (row) => ({
@@ -31,7 +31,7 @@ export default function App() {
   const [cart, setCart] = useState({});
   const [activeTab, setActiveTab] = useState('menu');
 
-  const [menuItems, setMenuItems] = useState(MENU_ITEMS);
+  const [menuItems, setMenuItems] = useState([]);
   const [isLoadingMenu, setIsLoadingMenu] = useState(true);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
@@ -209,6 +209,9 @@ export default function App() {
     setActiveTab('menu');
   };
 
+  const showLocationCard =
+    activeTab === 'reservas' || (showAllCategories && !normalizedQuery);
+
   return (
     <div
       className={`min-h-screen flex flex-col bg-[#F7F8FA] text-[#1E2124] ${
@@ -233,7 +236,10 @@ export default function App() {
 
       {activeTab === 'menu' ? (
         <>
-          <main className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-10 pt-6 pb-10">
+          <main
+            id="menu-content"
+            className="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-10 pt-6 pb-10 scroll-mt-24"
+          >
             {normalizedQuery && (
               <div className="mb-5 flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white border border-[#D5D7DC] text-xs text-[#4A525D] shadow-xs">
                 <span>
@@ -365,97 +371,99 @@ export default function App() {
 
       <footer className="mt-auto border-t border-[#D5D7DC] bg-white pt-10 pb-10 px-4">
         <div className="w-full max-w-[1600px] mx-auto space-y-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-[#F7F8FA] border border-[#D5D7DC] rounded-3xl p-4 sm:p-6 shadow-xs">
-            <div className="lg:col-span-5 space-y-4 text-left">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1E2124] border border-[#4A525D] text-[#C8B9A6] text-xs font-semibold">
-                <MapPin className="w-3.5 h-3.5 text-[#C8B9A6]" />
-                <span>Ubicación & Contacto</span>
-              </div>
+          {showLocationCard && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center bg-[#F7F8FA] border border-[#D5D7DC] rounded-3xl p-4 sm:p-6 shadow-xs">
+              <div className="lg:col-span-5 space-y-4 text-left">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1E2124] border border-[#4A525D] text-[#C8B9A6] text-xs font-semibold">
+                  <MapPin className="w-3.5 h-3.5 text-[#C8B9A6]" />
+                  <span>Ubicación & Contacto</span>
+                </div>
 
-              <div>
-                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1E2124]">
-                  C.A.C.T.U.S. {RESTAURANT_INFO.subtitle}
-                </h3>
-                <p className="text-xs sm:text-sm text-[#4A525D] mt-1">
-                  Visítanos y disfruta de nuestra propuesta gastronómica ancestral y coctelería de autor.
-                </p>
-              </div>
+                <div>
+                  <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#1E2124]">
+                    C.A.C.T.U.S. {RESTAURANT_INFO.subtitle}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#4A525D] mt-1">
+                    Visítanos y disfruta de nuestra propuesta gastronómica ancestral y coctelería de autor.
+                  </p>
+                </div>
 
-              <div className="pt-1">
-                <a
-                  href={RESTAURANT_INFO.mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#1E2124] hover:bg-[#4A525D] text-[#F7F8FA] transition-all shadow-sm"
-                >
-                  <MapPin className="w-4 h-4 text-[#C8B9A6]" />
-                  <span>Abrir en Google Maps</span>
-                  <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-                </a>
-              </div>
-
-              <div className="pt-3 border-t border-[#D5D7DC]">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#4A525D] mb-3">
-                  Síguenos en nuestras redes sociales
-                </p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="pt-1">
                   <a
-                    href={RESTAURANT_INFO.socials.instagram}
+                    href={RESTAURANT_INFO.mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Instagram C.A.C.T.U.S. Runa Bar"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#1E2124] hover:bg-[#4A525D] text-[#F7F8FA] transition-all shadow-sm"
                   >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-                      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-                      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-                    </svg>
-                    <span>Instagram</span>
+                    <MapPin className="w-4 h-4 text-[#C8B9A6]" />
+                    <span>Abrir en Google Maps</span>
+                    <ExternalLink className="w-3.5 h-3.5 opacity-80" />
                   </a>
+                </div>
 
-                  <a
-                    href={RESTAURANT_INFO.socials.facebook}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Facebook C.A.C.T.U.S. Runa Bar"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
-                    </svg>
-                    <span>Facebook</span>
-                  </a>
+                <div className="pt-3 border-t border-[#D5D7DC]">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#4A525D] mb-3">
+                    Síguenos en nuestras redes sociales
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <a
+                      href={RESTAURANT_INFO.socials.instagram}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Instagram C.A.C.T.U.S. Runa Bar"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                      </svg>
+                      <span>Instagram</span>
+                    </a>
 
-                  <a
-                    href={RESTAURANT_INFO.socials.tiktok}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="TikTok Marco Gualapuro"
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
-                  >
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
-                    </svg>
-                    <span>TikTok</span>
-                  </a>
+                    <a
+                      href={RESTAURANT_INFO.socials.facebook}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Facebook C.A.C.T.U.S. Runa Bar"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                      </svg>
+                      <span>Facebook</span>
+                    </a>
+
+                    <a
+                      href={RESTAURANT_INFO.socials.tiktok}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="TikTok Marco Gualapuro"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-[#1E2124] text-[#1E2124] hover:text-[#F7F8FA] border border-[#D5D7DC] hover:border-[#1E2124] transition-all text-xs font-semibold shadow-2xs"
+                    >
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
+                      </svg>
+                      <span>TikTok</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-[#D5D7DC] shadow-inner bg-white">
+                  <iframe
+                    title="Ubicación C.A.C.T.U.S. Cocina Kichwa"
+                    src={RESTAURANT_INFO.mapsEmbedUrl}
+                    className="w-full h-full border-0"
+                    allowFullScreen=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
                 </div>
               </div>
             </div>
-
-            <div className="lg:col-span-7">
-              <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-[#D5D7DC] shadow-inner bg-white">
-                <iframe
-                  title="Ubicación C.A.C.T.U.S. Cocina Kichwa"
-                  src={RESTAURANT_INFO.mapsEmbedUrl}
-                  className="w-full h-full border-0"
-                  allowFullScreen=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                />
-              </div>
-            </div>
-          </div>
+          )}
 
           <div className="text-center space-y-1.5 pt-2">
             <p className="font-serif text-lg text-[#1E2124] font-bold">
